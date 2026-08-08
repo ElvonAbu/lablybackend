@@ -11,10 +11,10 @@ Express and MongoDB API for the Lably application.
 
 ## Clone and install
 
-Replace `<repository-url>` with the repository URL supplied by the project team:
+
 
 ```bash
-git clone <https://github.com/ElvonAbu/lablybackend.git>
+git clone https://github.com/ElvonAbu/lablybackend.git
 cd backend
 npm install
 ```
