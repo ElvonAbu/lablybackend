@@ -41,7 +41,7 @@ The current code uses `databaseurl`, `jwtkey`, `resendkey`, and the Supabase var
 For development, with automatic restart:
 
 ```bash
-npm run startserver
+npm run server
 ```
 
 To start Node directly:
