@@ -1,31 +1,12 @@
 import dotenv from "dotenv";
-import axios from "axios";
 import { Resend } from "resend";
 import Otpmodel from "../models/otpmodel.js";
 import Users from "../models/signup.js";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
-import { createClient } from "@supabase/supabase-js";
 dotenv.config();
 
-const saltRound=10;
 const resend= new Resend(process.env.resendkey);
-const supabase=createClient(process.env.subapaseprojurl,process.env.supabasepubkey);
-
-
-async function supabaseSignup(email, password) {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-  });
-
-  if (error) {
-    console.error(error);
-    return null;
-  }
-
-  return data;
-}
 // const transport=nodemailer.createTransport({
 //  SES:{client,SendEmailCommand}
 // });
@@ -39,58 +20,64 @@ export function generateotp() {
 
 
 
-export default async function sendotp(req, res, next) {
-  const otp=generateotp();
-  const email=req.email;
-  const { data, error } = await resend.emails.send({
-    from: 'Lably <onboarding@mylably.com>',
-    to: [email],
-    subject: 'OTP Verification',
-    html: `
+// export default async function sendotp(req, res, next) {
+//   const otp=generateotp();
+//   const email=req.email;
+//   const { data, error } = await resend.emails.send({
+//     from: 'Lably <onboarding@mylably.com>',
+//     to: [email],
+//     subject: 'OTP Verification',
+//     html: `
 
-    <h2>Welcome to Lably!</h2>
+//     <h2>Welcome to Lably!</h2>
 
-    <p>Your verification code is:</p>
+//     <p>Your verification code is:</p>
 
-    <h1 style="letter-spacing:5px">${otp}</h1>
+//     <h1 style="letter-spacing:5px">${otp}</h1>
 
-    <p>This code expires in 10 minutes.</p>
+//     <p>This code expires in 10 minutes.</p>
 
-    <p>If you didn't request this, you can ignore this email.</p>
+//     <p>If you didn't request this, you can ignore this email.</p>
 
-  `,
-  });
+//   `,
+//   });
 
-  if (error) {
-     console.log( error );
-     return null;
-  }
+//   if (error) {
+//      console.log( error );
+//      return null;
+//   }
 
-  req.userdata=data;
-  next();
-}
+//   req.userdata=data;
+//   next();
+// }
 
-export async function VerifyOTP(req, res, next) {
+export default async function VerifyOTP(req, res, next) {
     try {
-        const { otp } = req.body;
+        const { email, otp } = req.body;
 
-        if (!otp) {
+        if (!email || !otp) {
             return res.status(400).json({
-                message: "No OTP found"
+                message: "Email and OTP are required"
             });
         }
 
-        const otpRecord = await Otpmodel.findOne({ otp:otp });
+        const normalizedEmail = email.trim().toLowerCase();
+        const otpRecord = await Otpmodel.findOne({
+            email: normalizedEmail,
+            expiresAt: { $gt: new Date() }
+        });
 
         if (!otpRecord) {
             return res.status(400).json({
                 message: "Invalid OTP"
             });
         }
-        const usermail=otpRecord.email;
-        const user = await Users.findOne({
-            email: usermail
-        });
+        const validOtp = await bcrypt.compare(String(otp), otpRecord.otpHash);
+        if (!validOtp) {
+            return res.status(400).json({ message: "Invalid OTP" });
+        }
+
+        const user = await Users.findOne({ email: normalizedEmail });
         // console.log(`This is the user ${user}`);
         if (!user) {
             return res.status(404).json({
@@ -98,10 +85,9 @@ export async function VerifyOTP(req, res, next) {
             });
         }
 
-        await supabaseSignup(user.email, user.password);
-
-        user.password = await bcrypt.hash(user.password, saltRound);
-        await user.save()
+        user.emailVerified = true;
+        await user.save();
+        await Otpmodel.deleteOne({ _id: otpRecord._id });
 
         req.user = user.email;
 

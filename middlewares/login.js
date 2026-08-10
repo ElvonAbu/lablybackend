@@ -1,29 +1,24 @@
-import Userlogin from "../models/login.js";
-// import {user_exist} from "../middlewares/signup.js";
-import bcrypt from 'bcrypt';
 import Users from "../models/signup.js";
-import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 dotenv.config();
-const jwtkey=process.env.jwtkey;
 
-const supabase=createClient(process.env.subapaseprojurl,process.env.supabasekey);
+const supabase=createClient(process.env.subapaseprojurl,process.env.supabasepubkey);
 
 export async function login(req,res,next){
-  const{email,password}=req.body;
+ const{email,password}=req.body;
   if(!email || !password){
     return res.status(400).json({
       message:"Email and password required"
     });
   }
   const {data,error}=await supabase.auth.signInWithPassword({
-    email:email,
+    email:email.toLowerCase(),
     password:password
   });
 
   if(error){
-    return res.status(500).json({message:`Error coming from login ${error}`});
+    return res.status(401).json({message:"Invalid email or password"});
   }
   req.userdata=data;
   return next();

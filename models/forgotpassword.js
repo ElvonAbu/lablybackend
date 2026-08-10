@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 
 const forgotpassword= new mongoose.Schema({
-    otp:{
+    otpHash:{
         type:String,
         required:true,
     },
@@ -10,6 +10,11 @@ const forgotpassword= new mongoose.Schema({
         type:String,
         required:true,
     },
+    expiresAt:{
+        type:Date,
+        required:true,
+        index:true
+    }
 
 });
 

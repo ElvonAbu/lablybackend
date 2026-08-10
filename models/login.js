@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 
 const userlogin= new mongoose.Schema({
-    Email:{
+    email:{
         type:String,
         required:true,
     },
-    Password:{
+    supabaseUserId:{
         type:String,
         required:true
     }

@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import express from "express";
 import { Resend } from "resend";
 import crypto from "crypto";
+import bcrypt from "bcrypt";
 import Forgotpassword from "../models/forgotpassword.js";
 
 const router = express.Router();
@@ -17,15 +18,18 @@ export function generateotp() {
 
 const verifyotp = async (req, res, next) => {
   try {
-    const { otp } = req.body;
+    const { email, otp } = req.body;
 
-    if (!otp) {
+    if (!email || !otp) {
       return res.status(400).json({
-        message: "No OTP Found",
+        message: "Email and OTP are required",
       });
     }
 
-    const verified = await Forgotpassword.findOne({ otp });
+    const verified = await Forgotpassword.findOne({
+      email: email.trim().toLowerCase(),
+      expiresAt: { $gt: new Date() }
+    });
 
     if (!verified) {
       return res.status(400).json({
@@ -33,7 +37,14 @@ const verifyotp = async (req, res, next) => {
       });
     }
 
+    if (!(await bcrypt.compare(String(otp), verified.otpHash))) {
+      return res.status(400).json({
+        message: "Invalid OTP",
+      });
+    }
+
     req.verify = verified;
+    await Forgotpassword.deleteOne({ _id: verified._id });
     next();
   } catch (e) {
     return res.status(500).json({
@@ -53,7 +64,7 @@ const resetpassword = async (req, res, next) => {
       });
     }
 
-    const otp = generateotp();
+    const otp = String(generateotp());
 
     const { data, error } = await resend.emails.send({
       from: "Lably <security@mylably.com>",
@@ -82,8 +93,9 @@ const resetpassword = async (req, res, next) => {
     }
 
     const newforgotuser = new Forgotpassword({
-      otp,
-      email,
+      otpHash: await bcrypt.hash(otp, 10),
+      email: email.trim().toLowerCase(),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000)
     });
 
     await newforgotuser.save();

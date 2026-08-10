@@ -4,19 +4,19 @@ dotenv.config();
 const db_url=process.env.databaseurl;
 
 const signupschema=new mongoose.Schema({
-    password:{
-        type:String,
-        required:true
-    },
     email:{
         type:String,
         required:true
     },
-    // Role:{
-    //     type:String,
-    //     default:"Scientist"
-    // }
-    
+    supabaseUserId:{
+        type:String,
+        required:true,
+        unique:true
+    },
+    emailVerified:{
+        type:Boolean,
+        default:false
+    },
 });
 
 const signupwithgoogleschema=new mongoose.Schema({
@@ -40,4 +40,3 @@ const signupwithgoogleschema=new mongoose.Schema({
 export const googlesignup= mongoose.model("GoogleSignup",signupwithgoogleschema);
 
 export default mongoose.model("Users",signupschema);
-

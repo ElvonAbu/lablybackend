@@ -73,7 +73,7 @@ Expected response:
 | `POST` | `/signup` | Create an account and sends OTP to first Timers|
 | `GET` | `/signup/signupwithgoogle` | Start Google signup |
 | `GET` | `/signup/getusers` | Get users |
-| `POST` | `/verifyemailaddress/verifyotp` | Verify an OTP |
+| `POST` | `/verifyemailaddress/` | Verify an OTP |
 | `POST` | `/forgotpassword` | Send a password-reset OTP |
 | `POST` | `/forgotpassword/verify` | Verify a password-reset OTP |
 

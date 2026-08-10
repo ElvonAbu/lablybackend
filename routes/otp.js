@@ -1,6 +1,6 @@
 import express from "express";
 import sendotp from "../middlewares/otp.js";
-import {VerifyOTP} from "../middlewares/otp.js";
+import VerifyOTP from "../middlewares/otp.js";
 
 const router=express.Router();
 export default router;
@@ -13,7 +13,7 @@ export default router;
 // });
 
 
-router.post("/verifyotp",VerifyOTP,(req,res)=>{
+router.post("/",VerifyOTP,(req,res)=>{
     const usermail=req.user;
     if(usermail){
         return res.status(201).json({message:"OTP verified"});

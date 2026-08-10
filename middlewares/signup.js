@@ -3,57 +3,26 @@ import Otpmodel from "../models/otpmodel.js";
 import bcrypt from 'bcrypt';
 import{generateotp} from "./otp.js";
 import dotenv from "dotenv";
-import crypto from "crypto";
 import { Resend } from "resend";
 import { createClient } from "@supabase/supabase-js";
+import { request } from "express";
 dotenv.config();
 
-const supabase=createClient(process.env.subapaseprojurl,process.env.supabasekey);
+const supabase=createClient(process.env.subapaseprojurl,process.env.supabasepubkey);
 
 async function supabaseSignup(email, password) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
   });
-
   if (error) {
-    console.error(error);
-    return null;
+    throw error;
   }
 
   return data;
 }
 
 const resend= new Resend(process.env.resendkey);
-
-const saltrounds=10;
-
-async function verifyotp(res,req,next){
-    try{
-    const {otp}=req.body;
-    if(!otp){
-        return res.status(400).json({message:"No OTP found"});
-    }
-    const exist=await Otpmodel.findOne({otp});
-    if(exist){
-        const userotp=exist.otp;
-        const useremail=exist.email;
-        const userpassword=await Users.findOne({useremail});
-        const newpassword=userpassword.password;
-        if(userotp || userotp===otp){
-            await supabaseSignup(useremail,newpassword);
-        }
-        return res.status(201).json({message:"Sign Up successful"});
-
-    }
-    }
-    catch(e){
-        return res.status(500).json({
-            message:`Error coming from verifyOTP backend ${e}`,
-        });
-    }
-
-}
 
 async function sendotp(otp,useremail){
 
@@ -87,14 +56,8 @@ async function sendotp(otp,useremail){
 
 
 export async function user_exist(email){
-
-    const existing_user=await Users.findOne({Email:email.trim().toLowerCase()});
+    const existing_user=await Users.findOne({email:email});
     return !!existing_user;
-
-}
-
-async function hashpassword(password){
-    return await bcrypt.hash(password,saltrounds);
 }
 
 export async function signinwithgoogle(req, res, next) {
@@ -120,7 +83,8 @@ export async function signinwithgoogle(req, res, next) {
 
 export async function signup(req, res, next) {
 
-    const { email, password, confirmpassword } = req.body;
+    const {email,password,confirmpassword} = req.body;
+    console.log(req.body);
 
     if (!email || !password || !confirmpassword) {
 
@@ -144,7 +108,8 @@ export async function signup(req, res, next) {
 
     try {
 
-        const existinguser = await user_exist(email);
+        const normalizedEmail = email;
+        const existinguser = await user_exist(normalizedEmail);
 
         if (existinguser) {
 
@@ -156,11 +121,15 @@ export async function signup(req, res, next) {
 
         }
 
-        // const hashedPassword = (password, 10);
+        const supabaseUser = await supabaseSignup(normalizedEmail, password);
+        if (!supabaseUser?.user?.id) {
+            return res.status(500).json({
+                message: "Supabase did not return a user."
+            });
+        }
 
-        const userotp = generateotp();
-
-        const sent = await sendotp(userotp, email);
+        const userotp = String(generateotp());
+        const sent = await sendotp(userotp, normalizedEmail);
 
         if (!sent) {
 
@@ -174,19 +143,16 @@ export async function signup(req, res, next) {
 
         const otpDetails = new Otpmodel({
 
-            email: email,
-
-            otp: userotp,
-
-            password: password
-
+            email: normalizedEmail,
+            otpHash: await bcrypt.hash(userotp, 10),
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000)
         });
 
         await otpDetails.save();
 
         const newuser=new Users({
-            email:email,
-            password:password
+            email:normalizedEmail,
+            supabaseUserId:supabaseUser.user.id
         });
         await newuser.save();
 
@@ -202,34 +168,10 @@ export async function signup(req, res, next) {
 
             message: "Server Error",
 
-            error: error.message
+            error: error
 
         });
 
     }
 
-}
-
-
-
-
-export async function verifyUser(email, password) {
-    const user = await Users.findOne({
-        email: email.trim().toLowerCase()
-    });
-
-    if (!user) {
-        return "User does not exist";
-    }
-
-    const checkPassword = await bcrypt.compare(
-        password,
-        user.Password
-    );
-
-    if (!checkPassword) {
-        return "Invalid password";
-    }
-
-    return user;
 }

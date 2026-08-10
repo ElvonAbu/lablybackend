@@ -5,13 +5,14 @@ const otp= new mongoose.Schema({
         type:String,
         required:true,
     },
-    otp:{
+    otpHash:{
         type:String,
         required:true
     },
-    password:{
-        type:String,
-        required:true
+    expiresAt:{
+        type:Date,
+        required:true,
+        index:true
     }
 });
 
